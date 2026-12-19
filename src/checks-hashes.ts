@@ -3,6 +3,7 @@
 // --hashes all adds asar files and native modules (big).
 
 import type { AuditContext } from "./checkscommon.js";
+import { helperExecutablePaths } from "./bundle.js";
 import { GROUP, info, pass, warn } from "./checkscommon.js";
 import { sha256File } from "./hashes.js";
 
@@ -15,6 +16,9 @@ export async function runHashChecks(ctx: AuditContext): Promise<void> {
   const targets: Array<{ abs: string; rel: string }> = [];
   if (app.execPath !== undefined) targets.push({ abs: app.execPath, rel: relOf(app, app.execPath) });
   for (const f of app.frameworkBinaries) {
+    targets.push({ abs: f, rel: relOf(app, f) });
+  }
+  for (const f of helperExecutablePaths(app)) {
     targets.push({ abs: f, rel: relOf(app, f) });
   }
   if (ctx.opts.hashes === "all") {

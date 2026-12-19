@@ -1,0 +1,12 @@
+Executable=/Applications/Demo.app/Contents/Frameworks/ApplePlatform.framework/Versions/A/ApplePlatform
+Identifier=com.apple.demo.platformlib
+Format=bundle with Mach-O universal (x86_64 arm64e)
+CodeDirectory v=20400 size=457 flags=0x0(none) hashes=3+8 location=embedded
+Platform identifier=27
+VersionPlatform=1
+Authority=macOS Software Signing
+Authority=Apple Code Signing Certification Authority
+Authority=Apple Root CA
+Info.plist entries=5
+TeamIdentifier=not set
+Sealed Resources version=2 rules=2 files=0

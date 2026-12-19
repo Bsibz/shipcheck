@@ -1,0 +1,23 @@
+Contents/MacOS/iGreenLight:
+Load command 0
+          cmd LC_LOAD_DYLIB
+      cmdsize 56
+         name @rpath/WebRTC.framework/WebRTC (offset 24)
+   time stamp 2 Thu Jan  1 00:00:02 1970
+      current version 0.0.0
+compatibility version 0.0.0
+Load command 1
+          cmd LC_LOAD_DYLIB
+      cmdsize 104
+         name /System/Library/Frameworks/Foundation.framework/Versions/C/Foundation (offset 24)
+   time stamp 2 Thu Jan  1 00:00:02 1970
+      current version 5027.2.9
+compatibility version 300.0.0
+Load command 2
+          cmd LC_RPATH
+      cmdsize 48
+         path @executable_path/../Frameworks (offset 12)
+Load command 3
+          cmd LC_RPATH
+      cmdsize 32
+         path /usr/lib/swift (offset 12)

@@ -79,8 +79,8 @@ OPTIONS
   --hashes none|key|all         SHA-256 coverage: key executables, or
                                 everything incl. asar+native (default: key)
   --universal                   require a universal (multi-arch) main binary
-  --paths-scan main|all         byte-scan main exe only or all framework
-                                binaries too (default: main)
+  --paths-scan main|all         byte-scan main + helper executables, or add all
+                                framework binaries (default: main)
   --gatekeeper                  ALSO run 'spctl' (Gatekeeper assessment) — note: it
                                 may contact Apple (opt-in only); without it the
                                 Gatekeeper verdict is reported as UNKNOWN

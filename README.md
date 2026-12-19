@@ -4,7 +4,7 @@ A local, read-only release artifact audit for macOS and Electron teams. Inspect 
 
 ShipCheck is a preflight, not a launch test or release certificate. It never launches the inspected application. A clean report means no warning or failure was detected within the selected checks. Unknown and skipped checks are still unresolved, and they are not passes.
 
-**Status: 0.2.0, the first public release.** The 0.x line follows semver's "anything may change" rule: report JSON fields, finding IDs and flags can still change between minor versions, so pin an exact version in CI. Validation so far is on synthetic fixtures and one real Electron app on one Apple-silicon Mac (see [VALIDATION.md](VALIDATION.md)); expect rough edges on bundle layouts we have not seen, and please file them.
+**Status: 0.2.1 release candidate — not yet published or tagged. 0.2.0 is the latest public release.** The 0.x line follows semver's "anything may change" rule: report JSON fields, finding IDs and flags can still change between minor versions, so pin an exact version in CI. Validation so far is on synthetic fixtures, sanitized ConsoleLab signing-field fixtures and one real Electron app on one Apple-silicon Mac (see [VALIDATION.md](VALIDATION.md)); expect rough edges on bundle layouts we have not seen, and please file them.
 
 ## Install
 
@@ -15,12 +15,14 @@ The npm package is `shipcheck-mac`; it provides both the `shipcheck` and `shipch
 ### From a packed artifact (works today)
 
 ```sh
-npm ci && npm pack                                  # creates shipcheck-mac-0.2.0.tgz
-npm install --prefix ~/shipcheck-prefix ./shipcheck-mac-0.2.0.tgz
+npm ci && npm pack                                  # creates shipcheck-mac-0.2.1.tgz
+npm install --prefix ~/shipcheck-prefix ./shipcheck-mac-0.2.1.tgz
 ~/shipcheck-prefix/node_modules/.bin/shipcheck --version
 ```
 
 ### From npm
+
+The latest published npm release is 0.2.0; 0.2.1 is a release candidate awaiting approval and publication.
 
 ```sh
 npm install -g shipcheck-mac
@@ -58,7 +60,7 @@ CI gate example (fails the job on warnings and on any unresolved check):
 shipcheck build/Example.app --format json --out receipt.json --fail-on warn --strict
 ```
 
-Exit codes are documented under [CI exit codes](#ci-exit-codes). The included GitHub Actions workflow is `.github/workflows/ci.yml`; it runs on hosted macOS runners with Node 22 and 24.
+Exit codes are documented under [CI exit codes](#ci-exit-codes). The included GitHub Actions workflow is `.github/workflows/ci.yml`; it runs on hosted macOS runners with Node 22 and 24. 0.2.1 has not yet run on hosted CI; see [VALIDATION.md](VALIDATION.md).
 
 ## Reports
 
@@ -77,9 +79,12 @@ Core inspection needs no upload, credentials, or network service. `--gatekeeper`
 - Local notarization/stapling evidence and Gatekeeper assessment where available.
 - ASAR header/inventory and declared integrity records; optional per-file verification.
 - Bounded native load-command inspection: main/helper executables, frameworks, native extensions and files with execute bits; missing path candidates and deployment-target declarations.
+- Hardened-runtime/library-validation compatibility: correlates hardened-runtime or `library-validation` flags, `com.apple.security.cs.disable-library-validation`, resolved embedded Mach-O dependencies, Apple platform binaries/system paths, signing identities and Team IDs.
 - Executable/resource SHA-256 fingerprints, visible updater metadata, build-host paths and provenance inconsistencies.
 
 **VERIFIED** means observed by a local read or system tool, within its stated scope. **INFERRED** means a heuristic interpretation. **UNKNOWN** means evidence was insufficient. A valid signature alone does not prove Developer ID distribution, notarization, runtime correctness, updater delivery, or buyer readiness.
+
+The `sign.library-validation` finding is static and read-only. When a hardened-runtime process without `com.apple.security.cs.disable-library-validation` loads a required embedded non-platform Mach-O with no shared Team ID (for example an ad-hoc main and ad-hoc embedded framework, or a cross-Team dependency), it reports a `fail` with `basis: inferred` and states that the target was not launched. That is a static dyld-compatibility diagnosis, not a confirmed runtime failure or crash receipt. Weak (`LC_LOAD_WEAK_DYLIB`) mismatches are reported as inferred warnings instead of deterministic blockers. Apple platform paths and platform-signed libraries, same-Team Developer ID builds and explicit `disable-library-validation=true` exceptions are accepted; `get-task-allow` is not a library-validation exemption. Ordinary ad-hoc/unsigned development bundles without hardened runtime or the `library-validation` flag are reported as not applicable.
 
 Native dependency resolution is static and incomplete (600 images, 1 MiB tool output per image): intermediate-loader runpaths, actual loading process, dynamic loading, target-file architecture, Electron ABI compatibility, and hardware behavior require separate runtime tests. Per-slice paths are kept separate; unlabelled thin-file architecture remains uncertain. Non-Mach-O/unreadable native payloads and capped/failed tool reads stay UNKNOWN. Presence is a candidate, never a successful load. An updater file proves its presence, not a working feed. Metadata and provenance labels are declarations unless corroborated.
 
@@ -135,7 +140,7 @@ npm run release:check     # version/lockfile/changelog/tarball consistency
 npm run samples
 ```
 
-`samples/sample-report.html` and its text, JSON, and Markdown companions are the CLI's output on a generated, unsigned `Demo.app` fixture. Paths and the host label are normalized. Regenerate them with `npm run samples`. Synthetic failures demonstrate report behavior and are not claims about any shipping product. All fixtures in this repository are synthetic.
+`samples/sample-report.html` and its text, JSON, and Markdown companions are the CLI's output on a generated, unsigned `Demo.app` fixture. Paths and the host label are normalized. Regenerate them with `npm run samples`. Synthetic failures demonstrate report behavior and are not claims about any shipping product. Fixtures are synthetic or sanitized signing-field captures; no inspected app is launched.
 
 ## Scope
 

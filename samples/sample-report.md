@@ -4,9 +4,9 @@
 - **Bundle:** Demo.app
 - **Verdict:** failures · unknown=3 skip=2 (not passes)
 - **Artifact:** bundle · network: offline
-- **Evidence:** 10 verified · 4 inferred · 5 unknown
-- **When:** 2026-10-30T07:11:33.830Z
-- **Tool:** shipcheck 0.2.0 · macOS Darwin (sanitized demo host) · arm64
+- **Evidence:** 10 verified · 5 inferred · 5 unknown
+- **When:** 2026-12-17T09:46:36.531Z
+- **Tool:** shipcheck 0.2.1 · macOS Darwin (sanitized demo host) · arm64
 
 > network: shipcheck has no network client; spctl and stapler were not run. Other host tools (codesign, xattr, lipo, otool, file) were invoked locally and are not sandboxed, so offline operation is by design, not OS-enforced.
 > gatekeeper: spctl was not run (opt-in via --gatekeeper); the Gatekeeper verdict is UNKNOWN.
@@ -31,7 +31,7 @@ LSMinimumSystemVersion absent — users on older macOS crash on launch and your 
 
 *hint:* Declare the minimum deployment target.
 
-## signing (3)
+## signing (4)
 
 ### ❌ fail `sign.presence`
 
@@ -50,6 +50,10 @@ Signature validity skipped: nothing signed.
 ### ❌ fail `sign.resources`
 
 Contents/\_CodeSignature missing — not a complete signed bundle.
+
+### ℹ️ info `sign.library-validation` _(inferred)_
+
+Library-validation compatibility not applicable: no analyzed process requires library validation (Contents/MacOS/Demo is not signed). Ordinary ad-hoc/unsigned development bundles without hardened runtime or the library-validation flag are not blocked by this check.
 
 ## entitlements (1)
 
@@ -135,4 +139,4 @@ SHA-256 recorded for 1 of 1 artifact(s).
 
 ## Summary
 
-3 pass · 5 info · 3 warn · 3 fail · 3 unknown · 2 skip — verdict: **failures**
+3 pass · 6 info · 3 warn · 3 fail · 3 unknown · 2 skip — verdict: **failures**

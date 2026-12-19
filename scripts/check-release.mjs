@@ -22,6 +22,7 @@ const lock = JSON.parse(read("package-lock.json"));
 if (!/^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/.test(pkg.version)) fail(`package.json version ${pkg.version} is not semver`);
 if (pkg.private === true) fail("package.json is private: npm publish would refuse");
 if (pkg.license !== "MIT" || !existsSync(join(ROOT, "LICENSE"))) fail("license metadata/file mismatch");
+if (typeof pkg.repository?.url !== "string") fail("package.json repository.url missing");
 if (lock.name !== pkg.name || lock.version !== pkg.version || lock.packages?.[""]?.version !== pkg.version) {
   fail(`package-lock.json (${lock.name}@${lock.version}) disagrees with package.json (${pkg.name}@${pkg.version})`);
 }

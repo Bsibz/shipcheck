@@ -1,0 +1,15 @@
+Executable=/Applications/iGreenLight.app/Contents/MacOS/iGreenLight
+Identifier=app.igreenlight.iGreenLight
+Format=app bundle with Mach-O thin (arm64)
+CodeDirectory v=20500 size=9532 flags=0x10002(adhoc,runtime) hashes=287+7 location=embedded
+VersionPlatform=1
+VersionMin=983040
+VersionSDK=1770240
+Hash type=sha256 size=32
+CDHash=6b90b5791d91e3187c865c1fdf3b5f6136413c1a
+Signature=adhoc
+Info.plist entries=27
+TeamIdentifier=not set
+Runtime Version=27.3.0
+Sealed Resources version=2 rules=13 files=12
+Internal requirements count=0 size=12

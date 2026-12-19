@@ -1,0 +1,12 @@
+Executable=/Applications/PlatformDemo.app/Contents/MacOS/PlatformDemo
+Identifier=com.apple.platformdemo
+Format=app bundle with Mach-O universal (x86_64 arm64e)
+CodeDirectory v=20400 size=457 flags=0x2000(library-validation) hashes=3+8 location=embedded
+Platform identifier=27
+VersionPlatform=1
+Authority=macOS Software Signing
+Authority=Apple Code Signing Certification Authority
+Authority=Apple Root CA
+Info.plist entries=48
+TeamIdentifier=not set
+Sealed Resources version=2 rules=14 files=1575

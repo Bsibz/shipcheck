@@ -339,6 +339,40 @@ function dirExists(p: string): boolean {
   }
 }
 
+/**
+ * Main executables of nested helper .app bundles (Electron's Helper,
+ * Helper (GPU), Helper (Renderer), Helper (Plugin) …).
+ *
+ * The helper Info.plist is the authority for CFBundleExecutable; a missing or
+ * unsafe name yields no candidate, never a guessed path. Frameworks are not
+ * included here — app.frameworkBinaries covers those.
+ */
+export function helperExecutablePaths(app: AppStructure): string[] {
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const helper of app.helperApps) {
+    try {
+      const info = readAppStructure(helper);
+      if (info.execPath === undefined || !existsSync(info.execPath)) continue;
+      let regular = false;
+      try {
+        regular = lstatSync(info.execPath).isFile();
+      } catch {
+        regular = false;
+      }
+      if (!regular) continue;
+      if (!seen.has(info.execPath)) {
+        seen.add(info.execPath);
+        out.push(info.execPath);
+      }
+    } catch {
+      // Unreadable helper metadata is reported by bundle.helper-metadata; do
+      // not invent a path for architecture or path-scan coverage.
+    }
+  }
+  return out;
+}
+
 /** Find the .app bundle root at or above a path (supports passing the .app,
  *  its Contents folder, or an executable inside it). */
 export function resolveAppBundle(p: string): string | undefined {

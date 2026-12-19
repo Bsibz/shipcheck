@@ -24,12 +24,19 @@ export interface PathScan {
 
 export function scanPlistStrings(dict: PlistDict, surface = "Info.plist"): PathScan {
   const hits: string[] = [];
+  const seen = new Set<string>();
   let truncated = false;
   const visit = (v: PlistValue, depth: number): void => {
     if (depth > 8) return;
     if (typeof v === "string") {
-      if (/^\/(Users|home|root|tmp)\//.test(v)) {
-        if (hits.length < 8) hits.push(v.length > 200 ? v.slice(0, 200) + "…" : v);
+      // Match the path substring, not only a value that starts with it:
+      // NSHumanReadableCopyright and similar fields commonly embed the
+      // build-host path mid-sentence.
+      for (const m of v.matchAll(BUILD_PATH_RE)) {
+        const hit = m[0].length > 160 ? m[0].slice(0, 160) + "…" : m[0];
+        if (seen.has(hit)) continue;
+        seen.add(hit);
+        if (hits.length < 8) hits.push(hit);
         else truncated = true;
       }
     } else if (Array.isArray(v)) {

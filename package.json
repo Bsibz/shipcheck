@@ -1,9 +1,17 @@
 {
   "name": "shipcheck-mac",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Read-only ship-check CLI for macOS/Electron release artifacts: bundle identity, codesign, local notarization evidence, opt-in Gatekeeper and stapler, ASAR, native modules, and local update metadata.",
   "license": "MIT",
   "author": "Night Build Co",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Bsibz/shipcheck.git"
+  },
+  "homepage": "https://github.com/Bsibz/shipcheck#readme",
+  "bugs": {
+    "url": "https://github.com/Bsibz/shipcheck/issues"
+  },
   "keywords": [
     "macos",
     "electron",

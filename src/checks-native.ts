@@ -17,12 +17,18 @@
 // All of this is static. Dynamic dlopen paths, DYLD_* variables, Electron ABI
 // compatibility and hardware behaviour need a runtime test.
 
-import { lstatSync, statSync } from "node:fs";
-import { basename, dirname } from "node:path";
+import { lstatSync, statSync, symlinkSync } from "node:fs";
+import { basename, dirname, join } from "node:path";
 import type { AuditContext } from "./checkscommon.js";
 import { GROUP, run, unknown, warn } from "./checkscommon.js";
 import { containedRealPath, type AppStructure } from "./bundle.js";
+import { makeTempTree } from "./temp.js";
 import { getString } from "./plist.js";
+import {
+  runLibraryValidationChecks,
+  type LibraryValidationAnalysis,
+  type LibraryValidationLoad,
+} from "./checks-library-validation.js";
 import {
   compareVersions,
   isMacLoadablePlatform,
@@ -39,6 +45,24 @@ const N = GROUP.native;
 
 /** Upper bound on otool invocations per run (each is a process spawn). */
 export const MAX_MACHO_ANALYZED = 600;
+
+/**
+ * otool-classic parses "(" as a syntax character; Electron helper names
+ * contain it routinely. A symlink with a plain name is opened normally.
+ */
+function otoolNeedsSafeName(abs: string): boolean {
+  return /[()]/.test(basename(abs));
+}
+
+function makeOtoolAlias(abs: string, root: string, index: number): string | undefined {
+  const alias = join(root, `image-${index}`);
+  try {
+    symlinkSync(abs, alias);
+    return alias;
+  } catch {
+    return undefined;
+  }
+}
 
 export type MachoRole = "main" | "helper-executable" | "framework" | "node" | "dylib" | "other";
 
@@ -109,6 +133,12 @@ interface Analyzed {
   slices: MachoSlice[];
 }
 
+function bundleRelative(app: AppStructure, abs: string): string {
+  const root = app.bundleReal ?? app.bundlePath;
+  const prefix = root.endsWith("/") ? root : root + "/";
+  return abs.startsWith(prefix) ? abs.slice(prefix.length) : abs;
+}
+
 interface Problem {
   rel: string;
   archs: Set<string>;
@@ -152,30 +182,47 @@ export function runNativeChecks(ctx: AuditContext): void {
           : "No Mach-O native payload found in the bundle.",
     });
     if (inv.nonMachoNative > 0 || app.walk.capped) ctx.collector.add(unknown("native.coverage", N, "Native payloads were not fully inspected: unrecognized bytes or a capped bundle inventory. No clean native verdict is claimed."));
+    runLibraryValidationChecks(ctx, { targets: [], executableTargets: [], loads: [] });
     return;
   }
 
   const analyzed: Analyzed[] = [];
+  const bundledLoads: LibraryValidationLoad[] = [];
   const unreadable: string[] = [];
   let tooling: string | undefined;
-  for (const t of inv.targets) {
-    const r = run(ctx, "otool", ["-arch", "all", "-l", t.abs], 1024);
-    if (r.status !== "ok") {
-      tooling = `otool ${r.status}${r.errorCode !== undefined ? ` (${r.errorCode})` : ""}`;
-      unreadable.push(t.rel);
-      if (r.status === "missing") {
-        unreadable.push(...inv.targets.slice(analyzed.length + unreadable.length).map((target) => target.rel));
-        break;
+
+  // otool-classic truncates an argument at the first "(" — standard Electron
+  // helper names ("MyApp Helper (GPU)") therefore fail to open even though the
+  // file is readable. Read each such image through a symlink with a safe name
+  // in a private temp tree. The artifact is untouched; the alias is removed
+  // when the check returns.
+  const aliasTree = inv.targets.some((t) => otoolNeedsSafeName(t.abs)) ? makeTempTree("shipcheck-otool-") : undefined;
+  try {
+    for (const [index, t] of inv.targets.entries()) {
+      const readPath =
+        aliasTree !== undefined && otoolNeedsSafeName(t.abs)
+          ? (makeOtoolAlias(t.abs, aliasTree.root, index) ?? t.abs)
+          : t.abs;
+      const r = run(ctx, "otool", ["-arch", "all", "-l", readPath], 1024);
+      if (r.status !== "ok") {
+        tooling = `otool ${r.status}${r.errorCode !== undefined ? ` (${r.errorCode})` : ""}`;
+        unreadable.push(t.rel);
+        if (r.status === "missing") {
+          unreadable.push(...inv.targets.slice(analyzed.length + unreadable.length).map((target) => target.rel));
+          break;
+        }
+        continue;
       }
-      continue;
+      if (r.code !== 0) {
+        unreadable.push(t.rel);
+        continue;
+      }
+      const slices = parseLoadCommands(r.stdout);
+      if (slices.length === 0) unreadable.push(t.rel);
+      else analyzed.push({ target: t, slices });
     }
-    if (r.code !== 0) {
-      unreadable.push(t.rel);
-      continue;
-    }
-    const slices = parseLoadCommands(r.stdout);
-    if (slices.length === 0) unreadable.push(t.rel);
-    else analyzed.push({ target: t, slices });
+  } finally {
+    aliasTree?.dispose();
   }
 
   const roleCount = (role: MachoRole): number => analyzed.filter((a) => a.target.role === role).length;
@@ -270,8 +317,22 @@ export function runNativeChecks(ctx: AuditContext): void {
         });
         switch (v.kind) {
           case "system":
-          case "bundled":
             break;
+          case "bundled": {
+            const resolvedReal = app.bundleReal === undefined ? undefined : containedRealPath(app.bundleReal, v.resolved);
+            if (resolvedReal !== undefined) {
+              bundledLoads.push({
+                fromAbs: a.target.abs,
+                fromRel: a.target.rel,
+                arch,
+                cmd: dep.cmd,
+                name: dep.name,
+                resolvedAbs: resolvedReal,
+                resolvedRel: bundleRelative(app, resolvedReal),
+              });
+            }
+            break;
+          }
           case "host-path":
             noteProblem(hostPaths, a.target.rel, arch, dep.name, dep.cmd);
             break;
@@ -373,4 +434,13 @@ export function runNativeChecks(ctx: AuditContext): void {
         (gaps.length > 0 ? "; coverage is incomplete (see native.coverage)." : ". File presence is not loadability: architecture, intermediate runpaths, dlopen and Electron ABI remain unproved."),
     });
   }
+
+  const analysis: LibraryValidationAnalysis = {
+    targets: analyzed.map((a) => ({ abs: a.target.abs, rel: a.target.rel, role: a.target.role })),
+    executableTargets: inv.targets
+      .filter((t) => t.role === "main" || t.role === "helper-executable")
+      .map((t) => ({ abs: t.abs, rel: t.rel, role: t.role })),
+    loads: bundledLoads,
+  };
+  runLibraryValidationChecks(ctx, analysis);
 }

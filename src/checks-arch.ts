@@ -3,11 +3,11 @@
 // architectures the main binary supports (the #1 class of "works on my
 // Intel, dies on my Apple Silicon" release failure).
 
-import { existsSync, readdirSync, statSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
 import type { AuditContext } from "./checkscommon.js";
 import { GROUP, fail, info, warn } from "./checkscommon.js";
 import { fileArch } from "./native.js";
-import type { AppStructure } from "./bundle.js";
+import { helperExecutablePaths, type AppStructure } from "./bundle.js";
 
 const A = GROUP.arch;
 
@@ -52,16 +52,16 @@ export function runArchitecture(ctx: AuditContext): ArchFacts | undefined {
     });
   }
 
-  const supported = new Set(main.archs);
-  const supportsArm = [...supported].some((a) => a.startsWith("arm64"));
-  const supportsIntel = [...supported].some((a) => a.startsWith("x86"));
+  const supported = new Set(main.archs.map(meaningfulArch));
 
-  // native modules: each must load under one of the app's archs — except
-  // cross-platform prebuild slices (node-gyp "prebuilds/<platform>-<arch>/"
+  // native modules: each must cover every architecture the main executable can
+  // run. A universal app whose module ships one slice still passes on one Mac
+  // and crashes on the other; "any overlap" is not architecture parity.
+  // Cross-platform prebuild slices (node-gyp "prebuilds/<platform>-<arch>/"
   // trees bundle linux/android/win binaries INSIDE mac bundles on purpose;
-  // observed live in ChatGPT.app's app.asar.unpacked). Only mac slices of
-  // those trees get parity checks; foreign slices are evidence, and a tree
-  // with NO mac slice is the real defect the old naive check was reaching for.
+  // observed live in ChatGPT.app's app.asar.unpacked) stay excluded: only mac
+  // slices of those trees get parity checks, and a tree with NO mac slice is
+  // the real defect the old naive check was reaching for.
   const problems: string[] = [];
   const foreignByTree = new Map<string, number>();
   const treeOf: Array<{ rel: string; treeRoot: string; tokens: string[] }> = [];
@@ -85,10 +85,11 @@ export function runArchitecture(ctx: AuditContext): ArchFacts | undefined {
       problems.push(`${mod.rel}: unreadable/not a Mach-O`);
       continue;
     }
-    const loadable = [...archs.archs].some((a) => meaningfulArch(a) && supported.has(meaningfulArch(a)));
-    if (!loadable) {
+    const moduleFamilies = new Set(archs.archs.map(meaningfulArch));
+    const missing = [...supported].filter((a) => !moduleFamilies.has(a));
+    if (missing.length > 0) {
       problems.push(
-        `${mod.rel}: module arch ${archs.archs.join("·")} not loadable by app arch ${[...supported].join("·")}`,
+        `${mod.rel}: module arch ${archs.archs.join("·")} misses app arch ${missing.join("·")}`,
       );
     } else {
       okModules += 1;
@@ -105,9 +106,9 @@ export function runArchitecture(ctx: AuditContext): ArchFacts | undefined {
       id: "arch.native-modules",
       group: A,
       status: "fail",
-      detail: `${problems.length} of ${checked} mac-relevant native modules cannot load under the app's architectures.`,
+      detail: `${problems.length} of ${checked} mac-relevant native modules do not cover the app's architectures.`,
       evidence: problems.slice(0, 6),
-      hint: "Rebuild native modules for the same arch slices the app supports; ship both slices for universal apps.",
+      hint: "Rebuild native modules for every arch slice the app supports; ship both slices for universal apps.",
     });
   } else {
     ctx.collector.add({
@@ -115,7 +116,7 @@ export function runArchitecture(ctx: AuditContext): ArchFacts | undefined {
       group: A,
       status: "pass",
       detail:
-        `${okModules}/${checked} mac-relevant native modules loadable under the app's architectures.` +
+        `${okModules}/${checked} mac-relevant native modules cover the app's architectures.` +
         (foreignTotal > 0 ? ` (+${foreignTotal} foreign-platform prebuild slice(s) present, not parity-checked.)` : ""),
     });
   }
@@ -131,8 +132,10 @@ export function runArchitecture(ctx: AuditContext): ArchFacts | undefined {
     );
   }
 
-  // helper + framework executables parity (soft informational)
-  const helperPaths = helperExecutables(app);
+  // helper app + framework executables parity. There are two distinct code
+  // classes here; checking only frameworks leaves Electron's Helper (GPU),
+  // Helper (Renderer) and Helper (Plugin) apps unexamined.
+  const helperPaths = [...new Set([...helperExecutablePaths(app), ...app.frameworkBinaries])];
   const helperMismatches: string[] = [];
   for (const p of helperPaths) {
     const archs = fileArch(p, ctx.params);
@@ -140,8 +143,11 @@ export function runArchitecture(ctx: AuditContext): ArchFacts | undefined {
       helperMismatches.push(`${relToBundle(app, p)}: unreadable`);
       continue;
     }
-    const loadable = [...archs.archs].some((a) => meaningfulArch(a) && supported.has(meaningfulArch(a)));
-    if (!loadable) helperMismatches.push(`${relToBundle(app, p)}: ${archs.archs.join("·")}`);
+    const families = new Set(archs.archs.map(meaningfulArch));
+    const missing = [...supported].filter((a) => !families.has(a));
+    if (missing.length > 0) {
+      helperMismatches.push(`${relToBundle(app, p)}: ${archs.archs.join("·")} misses ${missing.join("·")}`);
+    }
   }
   if (helperMismatches.length > 0) {
     ctx.collector.add(warn("arch.helpers", A, `${helperMismatches.length} helper/framework binaries have architectures the main app cannot run:`, helperMismatches.slice(0, 5), "Mixed-arch builds (e.g. arm64 main + x86_64 helpers) crash at helper launch."));
@@ -149,8 +155,6 @@ export function runArchitecture(ctx: AuditContext): ArchFacts | undefined {
     ctx.collector.add(info("arch.helpers", A, `${helperPaths.length} helper/framework binary(ies) match the app's architectures.`));
   }
 
-  void supportsArm;
-  void supportsIntel;
   return { main: [...supported], universal: main.universal };
 }
 
@@ -158,6 +162,7 @@ export function runArchitecture(ctx: AuditContext): ArchFacts | undefined {
 export function meaningfulArch(a: string): string {
   const norm = a.toLowerCase().replace(/\.x1$/, "");
   if (norm === "arm64e") return "arm64"; // arm64e can host arm64 code? helper side: treat as arm64 family on this check level
+  if (norm === "x86_64h") return "x86_64"; // Haswell slice; same x86_64 loader family
   return norm;
 }
 
@@ -203,22 +208,6 @@ function uniqueStr(items: Array<{ rel: string; treeRoot: string; tokens: string[
     out.push(t);
   }
   return out;
-}
-
-function helperExecutables(app: AppStructure): string[] {
-  const out: string[] = [];
-  for (const f of app.frameworkBinaries) {
-    if (existsSync(f) && statSyncFile(f)) out.push(f);
-  }
-  return out;
-}
-
-function statSyncFile(p: string): boolean {
-  try {
-    return statSync(p).isFile();
-  } catch {
-    return false;
-  }
 }
 
 function relToBundle(app: AppStructure, p: string): string {

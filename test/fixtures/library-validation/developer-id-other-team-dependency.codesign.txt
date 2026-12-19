@@ -1,0 +1,11 @@
+Executable=/Applications/Demo.app/Contents/Frameworks/Example.framework/Versions/A/Example
+Identifier=com.example.framework
+Format=bundle with Mach-O universal (x86_64 arm64)
+CodeDirectory v=20500 size=1234 flags=0x10000(runtime) hashes=100+3 location=embedded
+Authority=Developer ID Application: Other Vendor (ZZZZZ99999)
+Authority=Developer ID Certification Authority
+Authority=Apple Root CA
+Timestamp=Oct 24, 2026 at 12:16:30 PM
+TeamIdentifier=ZZZZZ99999
+Runtime Version=26.4.0
+Sealed Resources version=2 rules=13 files=2

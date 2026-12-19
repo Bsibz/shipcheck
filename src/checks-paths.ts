@@ -12,6 +12,7 @@
 
 import type { AuditContext } from "./checkscommon.js";
 import { GROUP, pass, unknown, warn } from "./checkscommon.js";
+import { helperExecutablePaths } from "./bundle.js";
 import { scanBinaryForBuildPaths, scanPlistStrings } from "./pathscan.js";
 import { scanHeaderForBuildPaths } from "./asar.js";
 
@@ -55,16 +56,21 @@ export function runPathScanChecks(ctx: AuditContext): void {
     );
   }
 
-  // 3. binaries
-  const surfaces: string[] = [app.execPath ?? ""];
+  // 3. binaries: main + helper executables always; framework binaries with
+  //    --paths-scan all. The service promises helper coverage, and Electron's
+  //    Helper (Renderer)/(GPU)/(Plugin) executables are where a stale build
+  //    path most often survives.
+  const surfaces: string[] = [app.execPath ?? "", ...helperExecutablePaths(app)];
   if (ctx.opts.pathsScan === "all") {
     for (const f of app.frameworkBinaries) surfaces.push(f);
   }
   const findings: string[] = [];
   let scannedCompletely = 0;
   const incomplete: string[] = [];
+  const seenSurfaces = new Set<string>();
   for (const s of surfaces) {
-    if (s === undefined || s === "") continue;
+    if (s === undefined || s === "" || seenSurfaces.has(s)) continue;
+    seenSurfaces.add(s);
     const scan = scanBinaryForBuildPaths(s, 6);
     if (scan.complete === false) incomplete.push(relOf(app, s));
     else scannedCompletely += 1;

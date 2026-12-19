@@ -1,8 +1,8 @@
 {
   "tool": "shipcheck",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "reportVersion": 1,
-  "timestamp": "2026-10-30T07:11:33.753Z",
+  "timestamp": "2026-12-17T09:46:36.442Z",
   "runtime": {
     "macos": "Darwin 27 (demo documentation run)",
     "arch": "arm64",
@@ -20,7 +20,7 @@
       "kind": "bundle",
       "sha256Basis": "not-applicable-directory",
       "realPath": "/private/Users/demo/Downloads/Demo.app",
-      "modified": "2026-10-30T07:11:33.599Z",
+      "modified": "2026-12-17T09:46:36.267Z",
       "auditedBundle": "/private/Users/demo/Downloads/Demo.app"
     },
     "network": "offline",
@@ -34,7 +34,7 @@
       "xattr": "/usr/bin/xattr"
     },
     "toolEnvironment": "minimal env: PATH=/usr/bin:/bin:/usr/sbin:/sbin; DEVELOPER_DIR, DYLD_* and the rest of the parent environment are not passed",
-    "generatedBy": "shipcheck 0.2.0",
+    "generatedBy": "shipcheck 0.2.1",
     "limits": {
       "nativeImages": 600,
       "nativeToolOutputKiB": 1024,
@@ -171,6 +171,13 @@
       "basis": "verified"
     },
     {
+      "id": "sign.library-validation",
+      "group": "signing",
+      "status": "info",
+      "detail": "Library-validation compatibility not applicable: no analyzed process requires library validation (Contents/MacOS/Demo is not signed). Ordinary ad-hoc/unsigned development bundles without hardened runtime or the library-validation flag are not blocked by this check.",
+      "basis": "inferred"
+    },
+    {
       "id": "updater.story",
       "group": "updater",
       "status": "info",
@@ -213,13 +220,13 @@
     "pass": 3,
     "warn": 3,
     "fail": 3,
-    "info": 5,
+    "info": 6,
     "unknown": 3,
     "skip": 2
   },
   "basisSummary": {
     "verified": 10,
-    "inferred": 4,
+    "inferred": 5,
     "unknown": 5
   },
   "verdict": "failures"

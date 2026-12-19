@@ -19,6 +19,8 @@ import { asDict, parsePlistXml } from "./plist.js";
 import { runTool, type ToolParams, type ToolResult } from "./proc.js";
 
 export const HARDENED_RUNTIME_BIT = 0x10000;
+/** CodeDirectory flag requiring library validation even without the hardened-runtime flag. */
+export const LIBRARY_VALIDATION_BIT = 0x2000;
 
 const KNOWN_ARCHS = new Set(["x86_64", "i386", "arm64", "arm64e", "armv7", "armv7k", "ppc", "ppc64", "x86_64h"]);
 
@@ -35,6 +37,10 @@ export interface CodeInfo {
   /** Parsed flag names, e.g. ["adhoc","runtime"] or ["none"]. */
   flagNames: string[];
   hardenedRuntime: boolean;
+  /** Hardened runtime or the explicit library-validation CodeDirectory flag is present. */
+  libraryValidationRequired: boolean;
+  /** codesign's Platform identifier line, when this is an Apple platform binary. */
+  platformIdentifier?: string;
   authority: string[];
   teamIdentifier?: string;
   /** The adhoc flag is present. Scope (bundle vs bare Mach-O) is decided by classifyAdhoc. */
@@ -86,6 +92,7 @@ export function parseDisplay(stdout: string, stderr: string, exitCode: number): 
     notSigned,
     flagNames: [],
     hardenedRuntime: false,
+    libraryValidationRequired: false,
     authority: [],
     signatureAdhoc: false,
     linkerSigned: false,
@@ -126,12 +133,21 @@ export function parseDisplay(stdout: string, stderr: string, exitCode: number): 
   const sealedResources =
     sealedRaw !== undefined ? !/^none\s*$/i.test(sealedRaw.trim()) : kv.has("Sealed Resources version") ? true : undefined;
 
+  const hardenedRuntime = names.includes("runtime") || (bitMask & HARDENED_RUNTIME_BIT) !== 0;
+  const libraryValidationRequired =
+    hardenedRuntime ||
+    names.includes("library-validation") ||
+    names.includes("library") ||
+    (bitMask & LIBRARY_VALIDATION_BIT) !== 0;
+
   return {
     notSigned,
     identifier: kv.get("Identifier"),
     archs: parseFormatArchs(kv.get("Format")),
     flagNames: names,
-    hardenedRuntime: names.includes("runtime") || (bitMask & HARDENED_RUNTIME_BIT) !== 0,
+    hardenedRuntime,
+    libraryValidationRequired,
+    platformIdentifier: kv.get("Platform identifier"),
     authority,
     teamIdentifier: team,
     signatureAdhoc: adhoc,

@@ -1,4 +1,4 @@
-shipcheck 0.2.0 — bundle → /Users/demo/Downloads/Demo.app
+shipcheck 0.2.1 — bundle → /Users/demo/Downloads/Demo.app
 found .app bundle: Demo.app
 macOS Darwin 27 (demo documentation run) · arm64 · node v24
 
@@ -18,6 +18,7 @@ SIGNING
          hint: Sign with a Developer ID identity under hardened runtime, then notarize and staple.
   [skip] sign.validity {unknown}: Signature validity skipped: nothing signed.
   [FAIL] sign.resources: Contents/_CodeSignature missing — not a complete signed bundle.
+  [inf ] sign.library-validation {inferred}: Library-validation compatibility not applicable: no analyzed process requires library validation (Contents/MacOS/Demo is not signed). Ordinary ad-hoc/unsigned development bundles without hardened runtime or the library-validation flag are not blocked by this check.
 
 ENTITLEMENTS
   [skip] ent.hardened {unknown}: Entitlements skipped: binary is unsigned.
@@ -54,8 +55,8 @@ HASHES
   [ ok ] hashes.executables: SHA-256 recorded for 1 of 1 artifact(s).
          · 377bc5e04baff7614ba765935928d5dd1726cd90c109aaeffed98eb362a1d1c6  Contents/MacOS/Demo
 
-EVIDENCE verified=10 inferred=4 unknown=5
+EVIDENCE verified=10 inferred=5 unknown=5
 ARTIFACT bundle sha256=n/a (not-applicable-directory)
-SUMMARY pass=3 info=5 warn=3 fail=3 unknown=3 skip=2
+SUMMARY pass=3 info=6 warn=3 fail=3 unknown=3 skip=2
 VERDICT FAILURES
 UNRESOLVED unknown=3 skip=2 (not passes)

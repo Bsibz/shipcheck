@@ -4,7 +4,7 @@ ShipCheck parses untrusted release artifacts (bundles, ZIPs, DMG containers, ASA
 
 ## Supported versions
 
-Only the latest `0.x` release receives fixes.
+Only the latest published `0.x` release receives fixes.
 
 ## Reporting a vulnerability
 
