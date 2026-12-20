@@ -5,8 +5,9 @@
 
 import { existsSync, readdirSync } from "node:fs";
 import type { AuditContext } from "./checkscommon.js";
-import { GROUP, fail, info, warn } from "./checkscommon.js";
+import { GROUP, fail, info, unknown, warn } from "./checkscommon.js";
 import { fileArch } from "./native.js";
+import { foreignBinaryType, isMachOFile } from "./macho.js";
 import { helperExecutablePaths, type AppStructure } from "./bundle.js";
 
 const A = GROUP.arch;
@@ -14,6 +15,57 @@ const A = GROUP.arch;
 export interface ArchFacts {
   main: string[];
   universal: boolean;
+}
+
+// ---- native module variant grouping -----------------------------------------
+
+const PLATFORM = "darwin|macos|osx|win32|windows|linux|android|freebsd|openbsd|sunos|aix";
+const PLATFORM_WITH_MAC = `${PLATFORM}|mac`;
+const ARCH = "x64\\+arm64|arm64\\+x64|x86_64|aarch64|universal|arm64|x64|ia32|x86|armv7";
+const COMBO_RE = new RegExp(`(?:${PLATFORM_WITH_MAC})[._-](?:${ARCH})(?:[._-](?:msvc|gnu))?`, "gi");
+const COMBO_SEGMENT_RE = new RegExp(`^(?:${PLATFORM_WITH_MAC})[._-](?:${ARCH})(?:[._-](?:msvc|gnu))?$`, "i");
+const PLATFORM_SEGMENT_RE = new RegExp(`^(?:${PLATFORM})$`, "i");
+const ARCH_SEGMENT_RE = new RegExp(`^(?:${ARCH})$`, "i");
+const ARCH_TOKEN_RE = new RegExp(`(^|[-_.])(?:${ARCH})(?=[-_.]|$)`, "gi");
+
+/**
+ * Normalize arch/platform selector tokens out of a bundle-relative native
+ * module path so sibling variants of one logical addon share a key:
+ *
+ *   .../prebuilds/darwin-x64/pty.node        -> .../prebuilds/<platform-arch>/pty.node
+ *   .../prebuilds/darwin-arm64/pty.node      -> .../prebuilds/<platform-arch>/pty.node
+ *   .../_platform_specific/mac_arm64/x.dylib -> .../_platform_specific/<platform-arch>/x.dylib
+ *   .../@reflink/reflink-darwin-x64/foo.node -> .../@reflink/reflink-<platform-arch>/foo.node
+ *   .../onnxruntime-node/bin/.../darwin/x64/ -> .../onnxruntime-node/bin/.../<platform>/<arch>/
+ *
+ * Paths without selector tokens keep their exact relative path, so unrelated
+ * modules are never merged.
+ */
+export function nativeVariantKey(relPath: string): string {
+  const segments = relPath.split("/");
+  const out: string[] = [];
+  for (let i = 0; i < segments.length; i += 1) {
+    const segment = segments[i] ?? "";
+    if (i === segments.length - 1) {
+      out.push(segment.replace(COMBO_RE, "<platform-arch>").replace(ARCH_TOKEN_RE, "$1<arch>"));
+      continue;
+    }
+    if (COMBO_SEGMENT_RE.test(segment)) {
+      out.push("<platform-arch>");
+      continue;
+    }
+    const comboNormalized = segment.replace(COMBO_RE, "<platform-arch>");
+    if (PLATFORM_SEGMENT_RE.test(comboNormalized)) {
+      out.push("<platform>");
+      continue;
+    }
+    if (ARCH_SEGMENT_RE.test(comboNormalized)) {
+      out.push("<arch>");
+      continue;
+    }
+    out.push(comboNormalized.replace(ARCH_TOKEN_RE, "$1<arch>"));
+  }
+  return out.join("/");
 }
 
 export function runArchitecture(ctx: AuditContext): ArchFacts | undefined {
@@ -54,19 +106,28 @@ export function runArchitecture(ctx: AuditContext): ArchFacts | undefined {
 
   const supported = new Set(main.archs.map(meaningfulArch));
 
-  // native modules: each must cover every architecture the main executable can
-  // run. A universal app whose module ships one slice still passes on one Mac
-  // and crashes on the other; "any overlap" is not architecture parity.
-  // Cross-platform prebuild slices (node-gyp "prebuilds/<platform>-<arch>/"
-  // trees bundle linux/android/win binaries INSIDE mac bundles on purpose;
-  // observed live in ChatGPT.app's app.asar.unpacked) stay excluded: only mac
-  // slices of those trees get parity checks, and a tree with NO mac slice is
-  // the real defect the old naive check was reaching for.
+  // native modules: each logical macOS module must cover every architecture
+  // the main executable can run. A universal app whose module ships one slice
+  // still passes on one Mac and crashes on the other; "any overlap" is not
+  // architecture parity.
+  //
+  // False-positive prevention learned from shipping Electron apps:
+  //   - PE/ELF files are foreign-platform payloads (Windows/Linux prebuilds in
+  //     extensions or optionalDependencies), not corrupt Mach-O modules.
+  //   - Platform/arch-specific sibling files (prebuilds/darwin-x64 + darwin-arm64,
+  //     _platform_specific/mac_x64 + mac_arm64, .../darwin/x64 + darwin/arm64)
+  //     are alternatives selected at runtime, so their architecture coverage is
+  //     united per logical module before parity is judged.
+  //   - A tree with no macOS slice still emits arch.native-prebuilds.
   const problems: string[] = [];
   const foreignByTree = new Map<string, number>();
   const treeOf: Array<{ rel: string; treeRoot: string; tokens: string[] }> = [];
+  const foreignPayloads: string[] = [];
+  const unrecognizedPayloads: string[] = [];
+  const variantGroups = new Map<string, Array<{ abs: string; rel: string }>>();
   let okModules = 0;
   let checked = 0;
+  let groupedFiles = 0;
   for (const mod of app.nativeModules) {
     const prebuildSlice = prebuildDirToken(mod.abs);
     if (prebuildSlice !== undefined && !isMacSliceToken(prebuildSlice.slice)) {
@@ -79,26 +140,47 @@ export function runArchitecture(ctx: AuditContext): ArchFacts | undefined {
     } else if (prebuildSlice !== undefined) {
       treeOf.push({ rel: mod.rel, treeRoot: mod.abs.slice(0, prebuildSlice.index + "/prebuilds".length), tokens: readdirNames(mod.abs.slice(0, prebuildSlice.index + "/prebuilds".length)) });
     }
-    checked += 1;
-    const archs = fileArch(mod.abs, ctx.params);
-    if (archs.source === "none") {
-      problems.push(`${mod.rel}: unreadable/not a Mach-O`);
+    if (!isMachOFile(mod.abs)) {
+      if (foreignBinaryType(mod.abs) !== undefined) foreignPayloads.push(mod.rel);
+      else unrecognizedPayloads.push(mod.rel);
       continue;
     }
-    const moduleFamilies = new Set(archs.archs.map(meaningfulArch));
-    const missing = [...supported].filter((a) => !moduleFamilies.has(a));
+    const key = nativeVariantKey(mod.rel);
+    const list = variantGroups.get(key) ?? [];
+    list.push({ abs: mod.abs, rel: mod.rel });
+    variantGroups.set(key, list);
+  }
+
+  for (const variants of variantGroups.values()) {
+    checked += 1;
+    if (variants.length > 1) groupedFiles += variants.length;
+    const families = new Set<string>();
+    const unreadable: string[] = [];
+    for (const v of variants) {
+      const archs = fileArch(v.abs, ctx.params);
+      if (archs.source === "none") {
+        unreadable.push(v.rel);
+        continue;
+      }
+      for (const a of archs.archs) families.add(meaningfulArch(a));
+    }
+    for (const rel of unreadable) problems.push(`${rel}: unreadable Mach-O architecture`);
+    const missing = [...supported].filter((a) => !families.has(a));
     if (missing.length > 0) {
-      problems.push(
-        `${mod.rel}: module arch ${archs.archs.join("·")} misses app arch ${missing.join("·")}`,
-      );
-    } else {
+      const label =
+        variants.length === 1
+          ? variants[0]?.rel ?? "(unknown)"
+          : `${variants.length} grouped arch variants (${variants.slice(0, 2).map((v) => v.rel).join(", ")}${variants.length > 2 ? ", …" : ""})`;
+      problems.push(`${label}: module arch ${[...families].join("·") || "none"} misses app arch ${missing.join("·")}`);
+    } else if (unreadable.length === 0) {
       okModules += 1;
     }
   }
-  const foreignTotal = [...foreignByTree.values()].reduce((a, b) => a + b, 0);
+  const foreignTotal = [...foreignByTree.values()].reduce((a, b) => a + b, 0) + foreignPayloads.length;
   // prebuild trees with no mac-compatible slice at all: require() falls back
   // to source builds or dies at startup — flag, softly.
   const maclessTrees = uniqueStr(treeOf).filter((t) => !t.tokens.some(isMacSliceToken));
+  const groupedGroups = [...variantGroups.values()].filter((v) => v.length > 1).length;
   if (app.nativeModules.length === 0) {
     ctx.collector.add(info("arch.native-modules", A, "No .node/.dylib payloads in the bundle (pure-JS release)."));
   } else if (problems.length > 0) {
@@ -110,15 +192,45 @@ export function runArchitecture(ctx: AuditContext): ArchFacts | undefined {
       evidence: problems.slice(0, 6),
       hint: "Rebuild native modules for every arch slice the app supports; ship both slices for universal apps.",
     });
+  } else if (checked === 0 && unrecognizedPayloads.length > 0) {
+    ctx.collector.add({
+      id: "arch.native-modules",
+      group: A,
+      status: "unknown",
+      detail: `${unrecognizedPayloads.length} .node/.dylib file(s) are neither Mach-O nor recognized PE/ELF executables; macOS architecture coverage was not determined.`,
+      evidence: unrecognizedPayloads.slice(0, 6),
+      basis: "unknown",
+    });
+  } else if (checked === 0) {
+    ctx.collector.add(
+      info(
+        "arch.native-modules",
+        A,
+        `No macOS native modules; ${foreignPayloads.length} foreign-platform payload(s) excluded from architecture parity.`,
+      ),
+    );
   } else {
+    const extras: string[] = [];
+    if (foreignTotal > 0) extras.push(`${foreignTotal} foreign-platform payload(s) excluded`);
+    if (groupedGroups > 0) extras.push(`${groupedFiles} arch-variant payload(s) grouped across ${groupedGroups} logical module(s)`);
+    if (unrecognizedPayloads.length > 0) extras.push(`${unrecognizedPayloads.length} unrecognized payload(s) not classified`);
     ctx.collector.add({
       id: "arch.native-modules",
       group: A,
       status: "pass",
-      detail:
-        `${okModules}/${checked} mac-relevant native modules cover the app's architectures.` +
-        (foreignTotal > 0 ? ` (+${foreignTotal} foreign-platform prebuild slice(s) present, not parity-checked.)` : ""),
+      detail: `${okModules}/${checked} mac-relevant native modules cover the app's architectures.` + (extras.length > 0 ? ` (${extras.join("; ")}.)` : ""),
     });
+    if (unrecognizedPayloads.length > 0) {
+      ctx.collector.add({
+        ...unknown(
+          "arch.native-payloads",
+          A,
+          `${unrecognizedPayloads.length} .node/.dylib file(s) are neither Mach-O nor recognized PE/ELF; they were excluded from architecture parity and remain unverified.`,
+          unrecognizedPayloads.slice(0, 6),
+        ),
+        basis: "unknown",
+      });
+    }
   }
   if (maclessTrees.length > 0) {
     ctx.collector.add(

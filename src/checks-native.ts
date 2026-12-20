@@ -20,7 +20,7 @@
 import { lstatSync, statSync, symlinkSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import type { AuditContext } from "./checkscommon.js";
-import { GROUP, run, unknown, warn } from "./checkscommon.js";
+import { GROUP, info, run, unknown, warn } from "./checkscommon.js";
 import { containedRealPath, type AppStructure } from "./bundle.js";
 import { makeTempTree } from "./temp.js";
 import { getString } from "./plist.js";
@@ -31,6 +31,7 @@ import {
 } from "./checks-library-validation.js";
 import {
   compareVersions,
+  foreignBinaryType,
   isMacLoadablePlatform,
   isMachOFile,
   parseLoadCommands,
@@ -76,8 +77,10 @@ export interface MachoInventory {
   targets: MachoTarget[];
   /** Candidates beyond MAX_MACHO_ANALYZED that were not analyzed. */
   notAnalyzed: number;
-  /** .node/.dylib files whose bytes are not Mach-O (foreign-platform prebuilds, broken files). */
-  nonMachoNative: number;
+  /** .node/.dylib files recognized as PE/ELF foreign-platform binaries. */
+  foreignNative: number;
+  /** .node/.dylib files that are neither Mach-O nor recognized PE/ELF. */
+  unrecognizedNative: number;
 }
 
 function relOf(app: { bundlePath: string }, abs: string): string {
@@ -87,7 +90,8 @@ function relOf(app: { bundlePath: string }, abs: string): string {
 export function collectMachoTargets(app: AppStructure): MachoInventory {
   const seen = new Set<string>();
   const found: MachoTarget[] = [];
-  let nonMachoNative = 0;
+  let foreignNative = 0;
+  let unrecognizedNative = 0;
   const add = (abs: string, role: MachoRole): void => {
     if (seen.has(abs)) return;
     seen.add(abs);
@@ -120,12 +124,13 @@ export function collectMachoTargets(app: AppStructure): MachoInventory {
   for (const abs of app.frameworkBinaries) if (isRegular(abs) && isMachOFile(abs)) add(abs, "framework");
   for (const m of app.nativeModules) {
     if (isMachOFile(m.abs)) add(m.abs, m.kind);
-    else nonMachoNative += 1;
+    else if (foreignBinaryType(m.abs) !== undefined) foreignNative += 1;
+    else unrecognizedNative += 1;
   }
   for (const abs of otherCandidates) if (isMachOFile(abs)) add(abs, "other");
 
   const notAnalyzed = Math.max(0, found.length - MAX_MACHO_ANALYZED);
-  return { targets: found.slice(0, MAX_MACHO_ANALYZED), notAnalyzed, nonMachoNative };
+  return { targets: found.slice(0, MAX_MACHO_ANALYZED), notAnalyzed, foreignNative, unrecognizedNative };
 }
 
 interface Analyzed {
@@ -171,17 +176,39 @@ export function runNativeChecks(ctx: AuditContext): void {
   if (app === undefined) return;
 
   const inv = collectMachoTargets(app);
+  const emitForeignPlatform = (): void => {
+    if (inv.foreignNative > 0) {
+      ctx.collector.add({
+        id: "native.foreign-platform",
+        group: N,
+        status: "info",
+        detail: `${inv.foreignNative} .node/.dylib file(s) are foreign-platform binaries (PE/ELF) that macOS cannot load; excluded from Mach-O checks.`,
+        basis: "verified",
+      });
+    }
+    if (inv.unrecognizedNative > 0) {
+      ctx.collector.add({
+        ...unknown(
+          "native.foreign-payloads",
+          N,
+          `${inv.unrecognizedNative} .node/.dylib file(s) have unrecognized or unreadable headers (neither Mach-O nor PE/ELF); they were not load-checked.`,
+        ),
+        basis: "unknown",
+      });
+    }
+  };
   if (inv.targets.length === 0) {
     ctx.collector.add({
       id: "native.inventory",
       group: N,
       status: "info",
       detail:
-        inv.nonMachoNative > 0
-          ? `No recognized Mach-O images found; ${inv.nonMachoNative} .node/.dylib file(s) may be foreign, malformed or unreadable.`
+        inv.foreignNative + inv.unrecognizedNative > 0
+          ? `No recognized Mach-O images found; ${inv.foreignNative} foreign-platform and ${inv.unrecognizedNative} unrecognized .node/.dylib file(s).`
           : "No Mach-O native payload found in the bundle.",
     });
-    if (inv.nonMachoNative > 0 || app.walk.capped) ctx.collector.add(unknown("native.coverage", N, "Native payloads were not fully inspected: unrecognized bytes or a capped bundle inventory. No clean native verdict is claimed."));
+    emitForeignPlatform();
+    if (inv.unrecognizedNative > 0 || app.walk.capped) ctx.collector.add(unknown("native.coverage", N, "Native payloads were not fully inspected: unrecognized bytes or a capped bundle inventory. No clean native verdict is claimed."));
     runLibraryValidationChecks(ctx, { targets: [], executableTargets: [], loads: [] });
     return;
   }
@@ -251,14 +278,7 @@ export function runNativeChecks(ctx: AuditContext): void {
   if (gaps.length > 0) {
     ctx.collector.add(unknown("native.coverage", N, `Native analysis is incomplete: ${gaps.join("; ")}.`, unreadable.slice(0, 6), "Re-run on a smaller bundle or raise --timeout-sec; unanalyzed images are unknown, not clean."));
   }
-  if (inv.nonMachoNative > 0) {
-    ctx.collector.add({
-      id: "native.foreign-payloads",
-      group: N,
-      status: "unknown",
-      detail: `${inv.nonMachoNative} .node/.dylib file(s) have unrecognized or unreadable Mach-O headers; foreign or malformed payloads were not load-checked.`,
-    });
-  }
+  emitForeignPlatform();
 
   // Executable contexts for @executable_path / @rpath resolution.
   const executables: ExecutableContext[] = [];
@@ -279,6 +299,7 @@ export function runNativeChecks(ctx: AuditContext): void {
   const missingLocal = new Map<string, Problem>();
   const rpathElsewhere = new Map<string, Problem>();
   const rpathMissing = new Map<string, Problem>();
+  const optionalExternal = new Map<string, Problem>();
   const minOsTooHigh: string[] = [];
   const wrongPlatform: string[] = [];
   let deps = 0;
@@ -334,13 +355,13 @@ export function runNativeChecks(ctx: AuditContext): void {
             break;
           }
           case "host-path":
-            noteProblem(hostPaths, a.target.rel, arch, dep.name, dep.cmd);
+            noteProblem(isOptional(dep.cmd) ? optionalExternal : hostPaths, a.target.rel, arch, dep.name, dep.cmd);
             break;
           case "absolute-other":
-            noteProblem(absoluteOther, a.target.rel, arch, dep.name, dep.cmd);
+            noteProblem(isOptional(dep.cmd) ? optionalExternal : absoluteOther, a.target.rel, arch, dep.name, dep.cmd);
             break;
           case "relative":
-            noteProblem(relativeNames, a.target.rel, arch, dep.name, dep.cmd);
+            noteProblem(isOptional(dep.cmd) ? optionalExternal : relativeNames, a.target.rel, arch, dep.name, dep.cmd);
             break;
           case "missing":
             if (isOptional(dep.cmd)) {
@@ -398,6 +419,16 @@ export function runNativeChecks(ctx: AuditContext): void {
     (n) => `${n} @rpath dependency(ies) have no confined regular-file candidate on modeled image/executable LC_RPATH paths; intermediate-loader paths are unknown.`,
     "Ship the matching dylib/framework inside the bundle. Static inference; confirm on a clean Mac.",
   );
+  if (optionalExternal.size > 0) {
+    ctx.collector.add(
+      info(
+        "native.optional-external",
+        N,
+        `${optionalExternal.size} optional (weak) dependency load(s) name paths outside the bundle and modeled system roots; weak loads may be skipped at runtime and are not required launch blockers.`,
+        [...optionalExternal.values()].slice(0, 6).map(formatProblem),
+      ),
+    );
+  }
 
   if (minOsTooHigh.length > 0) {
     ctx.collector.add(

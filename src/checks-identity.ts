@@ -6,7 +6,7 @@
 // main bundle — a classic "which build is this?" trap in Electron release
 // trees.
 
-import { basename } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { existsSync, statSync } from "node:fs";
 import type { AuditContext } from "./checkscommon.js";
 import { GROUP, fail, info, unknown, warn } from "./checkscommon.js";
@@ -138,12 +138,21 @@ function passVersion(evidence: string[]) {
 
 function runHelperMetadata(ctx: AuditContext, app: AppStructure): void {
   if (app.helperApps.length === 0) return;
+  // Only Electron-style helpers that sit directly in Contents/Frameworks are
+  // expected to share the main bundle's version and identifier org. Nested
+  // helper apps belong to embedded frameworks or sub-apps (Sparkle's
+  // Updater.app, Computer Use helpers, Electron Framework's own Helpers) and
+  // legitimately carry their own version/identifier; comparing them to the
+  // main app produces false "stale or mixed build tree" warnings.
+  const frameworksDir = join(app.contentsDir, "Frameworks");
+  const helpers = app.helperApps.filter((h) => dirname(h) === frameworksDir);
+  if (helpers.length === 0) return;
   const dict = app.infoPlist.dict;
   const mainShort = dict !== undefined ? getString(dict, "CFBundleShortVersionString") : undefined;
   const mainIdRoot = (dict !== undefined ? getString(dict, "CFBundleIdentifier") : undefined)?.split(".")[0];
   const problems: string[] = [];
   let helpersOK = 0;
-  for (const helper of app.helperApps) {
+  for (const helper of helpers) {
     try {
       const helperInfo = readAppStructure(helper);
       const hdict = helperInfo.infoPlist.dict;

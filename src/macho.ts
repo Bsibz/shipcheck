@@ -207,9 +207,38 @@ const HOST_ROOTS = [
   "/opt/",
   "/Volumes/",
   "/nix/",
-  "/Library/Developer/",
-  "/Applications/Xcode",
 ];
+
+/** Non-macOS executable containers commonly shipped as cross-platform prebuilds. */
+export type ForeignBinaryType = "pe" | "elf";
+
+/**
+ * Recognize PE/COFF and ELF headers. These files are native binaries for other
+ * platforms, not corrupt Mach-O files, and cannot be loaded by macOS dyld.
+ * Reads at most 70 bytes; never follows symlinks.
+ */
+export function foreignBinaryType(path: string): ForeignBinaryType | undefined {
+  let fd: number | undefined;
+  try {
+    fd = openSync(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+    const head = Buffer.alloc(64);
+    const n = readSync(fd, head, 0, head.length, 0);
+    if (n < 4) return undefined;
+    if (head[0] === 0x7f && head[1] === 0x45 && head[2] === 0x4c && head[3] === 0x46) return "elf";
+    if (n >= 0x40 && head[0] === 0x4d && head[1] === 0x5a) {
+      const peOffset = head.readUInt32LE(0x3c);
+      if (peOffset < 4 || peOffset > 1024 * 1024) return undefined;
+      const sig = Buffer.alloc(4);
+      if (readSync(fd, sig, 0, 4, peOffset) !== 4) return undefined;
+      if (sig[0] === 0x50 && sig[1] === 0x45 && sig[2] === 0x00 && sig[3] === 0x00) return "pe";
+    }
+    return undefined;
+  } catch {
+    return undefined;
+  } finally {
+    if (fd !== undefined) closeSync(fd);
+  }
+}
 
 export interface ExecutableContext {
   /** Exact executable, kept separate even when helpers share a directory. */
