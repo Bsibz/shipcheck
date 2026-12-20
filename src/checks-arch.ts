@@ -177,6 +177,18 @@ export function runArchitecture(ctx: AuditContext): ArchFacts | undefined {
     }
   }
   const foreignTotal = [...foreignByTree.values()].reduce((a, b) => a + b, 0) + foreignPayloads.length;
+  const emitUnrecognizedPayloads = (): void => {
+    if (unrecognizedPayloads.length === 0) return;
+    ctx.collector.add({
+      ...unknown(
+        "arch.native-payloads",
+        A,
+        `${unrecognizedPayloads.length} .node/.dylib file(s) are neither Mach-O nor recognized PE/ELF; they were excluded from architecture parity and remain unverified.`,
+        unrecognizedPayloads.slice(0, 6),
+      ),
+      basis: "unknown",
+    });
+  };
   // prebuild trees with no mac-compatible slice at all: require() falls back
   // to source builds or dies at startup — flag, softly.
   const maclessTrees = uniqueStr(treeOf).filter((t) => !t.tokens.some(isMacSliceToken));
@@ -192,6 +204,7 @@ export function runArchitecture(ctx: AuditContext): ArchFacts | undefined {
       evidence: problems.slice(0, 6),
       hint: "Rebuild native modules for every arch slice the app supports; ship both slices for universal apps.",
     });
+    emitUnrecognizedPayloads();
   } else if (checked === 0 && unrecognizedPayloads.length > 0) {
     ctx.collector.add({
       id: "arch.native-modules",
@@ -206,7 +219,7 @@ export function runArchitecture(ctx: AuditContext): ArchFacts | undefined {
       info(
         "arch.native-modules",
         A,
-        `No macOS native modules; ${foreignPayloads.length} foreign-platform payload(s) excluded from architecture parity.`,
+        `No macOS native modules; ${foreignTotal} foreign-platform payload(s) excluded from architecture parity.`,
       ),
     );
   } else {
@@ -220,17 +233,7 @@ export function runArchitecture(ctx: AuditContext): ArchFacts | undefined {
       status: "pass",
       detail: `${okModules}/${checked} mac-relevant native modules cover the app's architectures.` + (extras.length > 0 ? ` (${extras.join("; ")}.)` : ""),
     });
-    if (unrecognizedPayloads.length > 0) {
-      ctx.collector.add({
-        ...unknown(
-          "arch.native-payloads",
-          A,
-          `${unrecognizedPayloads.length} .node/.dylib file(s) are neither Mach-O nor recognized PE/ELF; they were excluded from architecture parity and remain unverified.`,
-          unrecognizedPayloads.slice(0, 6),
-        ),
-        basis: "unknown",
-      });
-    }
+    emitUnrecognizedPayloads();
   }
   if (maclessTrees.length > 0) {
     ctx.collector.add(

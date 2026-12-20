@@ -420,14 +420,15 @@ export function runNativeChecks(ctx: AuditContext): void {
     "Ship the matching dylib/framework inside the bundle. Static inference; confirm on a clean Mac.",
   );
   if (optionalExternal.size > 0) {
-    ctx.collector.add(
-      info(
+    ctx.collector.add({
+      ...info(
         "native.optional-external",
         N,
         `${optionalExternal.size} optional (weak) dependency load(s) name paths outside the bundle and modeled system roots; weak loads may be skipped at runtime and are not required launch blockers.`,
         [...optionalExternal.values()].slice(0, 6).map(formatProblem),
       ),
-    );
+      basis: "inferred",
+    });
   }
 
   if (minOsTooHigh.length > 0) {

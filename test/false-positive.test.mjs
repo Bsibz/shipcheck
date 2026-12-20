@@ -212,6 +212,36 @@ test("a grouped module missing one architecture still fails parity", (t) => {
   assert.match(finding.evidence.join("\n"), /misses app arch arm64/);
 });
 
+test("foreign-only prebuild slices are counted as excluded without claiming macOS modules", (t) => {
+  const bundle = makeApp(t);
+  write(join(bundle, "Contents", "Resources", "app", "node_modules", "demo", "prebuilds", "linux-x64", "demo.node"), elfBytes());
+  installLipo(t, `process.stdout.write("Non-fat file: Demo is architecture: arm64");`);
+  const c = ctx(bundle);
+  runArchitecture(c);
+  const finding = c.collector.byId("arch.native-modules");
+  assert.equal(finding.status, "info");
+  assert.match(finding.detail, /No macOS native modules; 1 foreign-platform payload\(s\) excluded/);
+  assert.equal(c.collector.findings.some((f) => f.status === "fail"), false);
+});
+
+test("unrecognized native payloads remain recorded when another module fails parity", (t) => {
+  const bundle = makeApp(t);
+  write(join(bundle, "Contents", "Resources", "app", "node_modules", "node-pty", "prebuilds", "darwin-x64", "pty.node"));
+  write(join(bundle, "Contents", "Resources", "mystery.node"), Buffer.from("not Mach-O and not PE or ELF"));
+  installLipo(
+    t,
+    `const p = process.argv.at(-1);
+     if (p.endsWith("/Contents/MacOS/Demo")) process.stdout.write("Architectures in the fat file: Demo are: x86_64 arm64");
+     else process.stdout.write("Non-fat file: x is architecture: x86_64");`,
+  );
+  const c = ctx(bundle);
+  runArchitecture(c);
+  assert.equal(c.collector.byId("arch.native-modules").status, "fail");
+  const unknownFinding = c.collector.byId("arch.native-payloads");
+  assert.equal(unknownFinding.status, "unknown");
+  assert.match(unknownFinding.evidence.join("\n"), /mystery\.node/);
+});
+
 test("unrecognized native bytes are unknown coverage, never an architecture failure", (t) => {
   const bundle = makeApp(t);
   write(join(bundle, "Contents", "Resources", "mystery.node"), Buffer.from("not Mach-O and not PE or ELF"));
@@ -303,6 +333,7 @@ test("weak optional developer-tool loads are info, not build-host-path warnings;
   assert.equal(c.collector.byId("native.absolute-targets"), undefined);
   const optional = c.collector.byId("native.optional-external");
   assert.equal(optional.status, "info");
+  assert.equal(optional.basis, "inferred");
   assert.match(optional.evidence.join("\n"), /CoreSimulator\.framework/);
 
   const required = loadCommand("/Library/Developer/PrivateFrameworks/CoreSimulator.framework/Versions/A/CoreSimulator");

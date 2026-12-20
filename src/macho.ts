@@ -215,7 +215,7 @@ export type ForeignBinaryType = "pe" | "elf";
 /**
  * Recognize PE/COFF and ELF headers. These files are native binaries for other
  * platforms, not corrupt Mach-O files, and cannot be loaded by macOS dyld.
- * Reads at most 70 bytes; never follows symlinks.
+ * Reads the 64-byte DOS header plus a 4-byte PE signature; never follows symlinks.
  */
 export function foreignBinaryType(path: string): ForeignBinaryType | undefined {
   let fd: number | undefined;
