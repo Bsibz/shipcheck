@@ -147,9 +147,9 @@ npm run samples
 
 ShipCheck supplies repeatable evidence for a release review. It does not sign, notarize, staple, or rebuild anything, and it does not certify App Store acceptance or customer launch success.
 
-## Optional: done-for-you Ship Check
+## Optional: done-for-you help
 
-If you would rather have a person run this against one release build and hand back a prioritized fix list, a fixed-scope **Mac/Electron Ship Check** is planned at US$300 (no signing, notarizing, stapling, or rebuilding included). It is optional, the CLI is fully usable without it, and it is not yet offered publicly.
+Optional fixed-scope Mac/Electron release services from Night Build Co — a focused diagnosis, a scoped repair, and a release preflight audit with a prioritized fix list — are separate from this MIT-licensed CLI, which is fully usable without them. Scope, exact price, turnaround, and availability are confirmed in writing before any payment. No service includes signing, notarizing, stapling, or rebuilding, and none guarantees Apple acceptance or a clean verdict.
 
 ## License
 

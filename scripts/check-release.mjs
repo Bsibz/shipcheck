@@ -52,7 +52,7 @@ else {
   for (const f of files) {
     if (/^(src|test|scripts|\.github|\.local-evidence)\//.test(f) || /\.(log|tgz)$/.test(f)) fail(`unexpected file in tarball: ${f}`);
   }
-  for (const need of ["dist/cli.js", "LICENSE", "README.md", "CHANGELOG.md", "SECURITY.md", "package.json"]) {
+  for (const need of ["dist/cli.js", "LICENSE", "README.md", "CONTRIBUTING.md", "CHANGELOG.md", "SECURITY.md", "package.json"]) {
     if (!files.includes(need)) fail(`tarball is missing ${need}`);
   }
   // Private-path hygiene: any /Users/<name>/ other than documented placeholders.
