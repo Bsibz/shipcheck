@@ -4,7 +4,7 @@ A local, read-only release artifact audit for macOS and Electron teams. Inspect 
 
 ShipCheck is a preflight, not a launch test or release certificate. It never launches the inspected application. A clean report means no warning or failure was detected within the selected checks. Unknown and skipped checks are still unresolved, and they are not passes.
 
-**Status: 0.2.1 release candidate — not yet published or tagged. 0.2.0 is the latest public release.** The 0.x line follows semver's "anything may change" rule: report JSON fields, finding IDs and flags can still change between minor versions, so pin an exact version in CI. Validation includes synthetic fixtures, sanitized ConsoleLab signing-field fixtures, one real Electron app, and a read-only survey of 40 installed app bundles on one Apple-silicon Mac (see [VALIDATION.md](VALIDATION.md)); expect rough edges on bundle layouts we have not seen, and please file them.
+**Version documented: 0.2.1.** Source version numbers do not establish npm availability or hosted CI success. Check the registry before installing a specific version and consult [VALIDATION.md](VALIDATION.md) for evidence boundaries. The 0.x line follows semver's "anything may change" rule: report JSON fields, finding IDs and flags can still change between minor versions, so pin an exact version in CI. Validation includes synthetic fixtures, sanitized ConsoleLab signing-field fixtures, one real Electron app, and a read-only survey of 40 installed app bundles on one Apple-silicon Mac; expect rough edges on bundle layouts we have not seen, and please file them.
 
 ## Install
 
@@ -12,7 +12,7 @@ Requires macOS, Node.js 22 or newer (CI expectation: Node 22 and 24 on macOS), a
 
 The npm package is `shipcheck-mac`; it provides both the `shipcheck` and `shipcheck-mac` commands. (`shipcheck` on npm belongs to an unrelated project, so this package uses a different name. If both are installed globally, use `shipcheck-mac` to disambiguate.)
 
-### From a packed artifact (works today)
+### From a source-built tarball
 
 ```sh
 npm ci && npm pack                                  # creates shipcheck-mac-0.2.1.tgz
@@ -22,11 +22,12 @@ npm install --prefix ~/shipcheck-prefix ./shipcheck-mac-0.2.1.tgz
 
 ### From npm
 
-The latest published npm release is 0.2.0; 0.2.1 is a release candidate awaiting approval and publication.
+Check the registry for available versions. Run the version-pinned install only after the registry lists 0.2.1; otherwise use a source-built tarball. Publication and source preparation are separate steps.
 
 ```sh
-npm install -g shipcheck-mac
-npx shipcheck-mac /Applications/Example.app
+npm view shipcheck-mac versions dist-tags --json --registry=https://registry.npmjs.org
+npm install -g shipcheck-mac@0.2.1
+npx shipcheck-mac@0.2.1 /Applications/Example.app
 ```
 
 ### Source and issues
@@ -60,7 +61,7 @@ CI gate example (fails the job on warnings and on any unresolved check):
 shipcheck build/Example.app --format json --out receipt.json --fail-on warn --strict
 ```
 
-Exit codes are documented under [CI exit codes](#ci-exit-codes). The included GitHub Actions workflow is `.github/workflows/ci.yml`; it runs on hosted macOS runners with Node 22 and 24. 0.2.1 has not yet run on hosted CI; see [VALIDATION.md](VALIDATION.md).
+Exit codes are documented under [CI exit codes](#ci-exit-codes). The included GitHub Actions workflow, `.github/workflows/ci.yml`, is configured for macOS runners with Node 22 and 24. Workflow configuration is not execution evidence: verify successful jobs and the checked-out commit in [GitHub Actions](https://github.com/Bsibz/shipcheck/actions). See [VALIDATION.md](VALIDATION.md).
 
 ## Reports
 
@@ -116,10 +117,10 @@ Use `--strict` for CI that must reject every recorded UNKNOWN/skipped finding. F
 shipcheck build/Example.app --format json --out receipt.json --fail-on warn
 ```
 
-Example job for your own app repository (macOS runner required; uses the published `shipcheck-mac@0.2.0`):
+Example job for your own app repository (macOS runner required; pin the package version you have verified is listed in the registry):
 
 ```yaml
-- run: npx --yes shipcheck-mac@0.2.0 build/Example.app --format json --out receipt.json --fail-on warn --strict
+- run: npx --yes shipcheck-mac@0.2.1 build/Example.app --format json --out receipt.json --fail-on warn --strict
 ```
 
 ## Security and privacy

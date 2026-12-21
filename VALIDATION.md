@@ -1,8 +1,8 @@
 # Validation
 
-What has and has not been checked for the 0.2.1 release candidate. Evidence is stated as executed, not implied. 0.2.1 is not yet published or tagged; 0.2.0 remains the latest public release.
+What has and has not been checked for version 0.2.1. Evidence is stated as executed, not implied. The local source-evidence snapshot below was recorded on 2026-12-20 for source commit `9384bbc878063b7f0ccaa62cfffd864e596ba629`. Documentation and CI-workflow-only commits after it keep the same compiled source and require fresh local release gates before publication; exact approved-candidate receipts and tarball hashes belong in the corresponding release approval record. This file does not certify publication or hosted CI success.
 
-## 0.2.1 release candidate gates (executed locally)
+## 0.2.1 local validation snapshot (2026-12-20)
 
 - `npm ci && npm test`: TypeScript strict build plus the full `node --test` suite (135 tests, 0 failures, 0 skipped) on macOS arm64 (Darwin 27.3.0), under both Node 22.23.0 and Node 24.16.0. Coverage includes synthetic healthy/broken ASAR, ZIP confinement and CRC, output overwrite protection, binary plists, fixed host-tool routes, signer classification, timeout and unknown handling, HTML injection, native load-command resolution, updater metadata limits and redaction, the non-mounting DMG route, strict-mode exits, false-positive regressions for foreign-platform PE/ELF payloads / grouped arch variants / nested helper apps / weak optional external loads (including coverage accounting for foreign-only prebuilds and unrecognized payloads alongside parity failures), and repository hygiene (no private paths in tracked files).
 - 0.2.1 regression coverage: embedded Info.plist build-host paths (not only values that start with the path), helper app executables in architecture/path/hash coverage, full-architecture parity for native modules, `otool` reads of helper names containing parentheses through a private safe-name symlink, and the hardened-runtime/library-validation diagnostic (required vs weak loads; same-Team Developer ID, cross-Team, Apple platform/system libraries, ordinary ad-hoc development, `disable-library-validation=true`, `get-task-allow` non-exemption, and unknown/unanalyzed coverage).
@@ -13,7 +13,7 @@ What has and has not been checked for the 0.2.1 release candidate. Evidence is s
 - `npm run release:check`: `package.json`, `package-lock.json`, `dist/cli.js --version`, and `CHANGELOG.md` agree on 0.2.1; the `npm pack --dry-run` tarball contains 44 files (only `dist`, `samples`, and top-level docs), has no private machine paths, and excludes `src`, `test`, `scripts`, `.github` and private receipt directories. The same check passes locally with an expected `--tag v0.2.1` tag check; no tag was created.
 - `npm pack`: two consecutive packs produced byte-identical tarballs (SHA-256 values are recorded in the owner approval packet outside this tree). The tarball installed into an isolated `--prefix` outside the tree with install scripts disabled; both `shipcheck` and `shipcheck-mac` reported `0.2.1` and audited a synthetic bundle. grep of tracked files and tarball contents found no private account name, email, proprietary tooling references or non-placeholder `/Users/<name>` path.
 - `git diff --check` and repository hygiene tests pass on the reconciled release-candidate commit.
-- GitHub Actions (`.github/workflows/ci.yml`, macOS, Node 22 and 24) runs the same three commands. 0.2.1 has not been run through hosted CI; see the owner approval packet for the required pre-tag hosted verification.
+- GitHub Actions (`.github/workflows/ci.yml`, macOS, Node 22 and 24) is configured to run the same three commands. At this snapshot, no hosted run existed for commit `9384bbc878063b7f0ccaa62cfffd864e596ba629`. For any release, verify both matrix jobs and the actual checked-out commit in [GitHub Actions](https://github.com/Bsibz/shipcheck/actions); local results and historical runs do not satisfy that gate. Publication status is independently available from [npm](https://www.npmjs.com/package/shipcheck-mac?activeTab=versions).
 
 ## 0.2.0 release evidence (historical, public base)
 
@@ -24,7 +24,7 @@ What has and has not been checked for the 0.2.1 release candidate. Evidence is s
 
 ## Real-world exposure
 
-- One real Electron app, audited as an installed bundle on one Apple-silicon Mac, plus one real DMG container (metadata only). No other third-party apps, Intel Macs, or older macOS releases have been exercised as release evidence. Those receipts are private and are not included here.
+- The historical 0.2.0 baseline covered one real Electron app on one Apple-silicon Mac and one real DMG container (metadata only). The 0.2.1 survey and spot checks described above extend the app corpus on that Mac; they do not establish Intel or older-macOS coverage. Private receipts are not included here.
 - Two preserved ConsoleLab iGreenLight artifacts were audited read-only on one Apple-silicon Mac with 0.2.1: the broken ad-hoc hardened-runtime build (0.2.0 reported `warnings` with 0 failures; 0.2.1 reports `sign.library-validation` `fail` with `basis: inferred` and 1 failure, verdict `failures`) and the repaired local build carrying `com.apple.security.cs.disable-library-validation` (0 failures; `sign.library-validation` `pass` with `basis: inferred`, verdict `warnings`). ShipCheck did not launch either artifact. Runtime failure/pass confirmation for the ConsoleLab repair came from separate ConsoleLab gate evidence and OS crash reports, not from ShipCheck.
 - No inspected app was ever launched, mounted, installed, signed, or notarized by ShipCheck.
 

@@ -2,9 +2,9 @@
 
 All notable changes are recorded here. Versions follow [semver](https://semver.org/); while the major version is 0, minor releases may change report fields, finding IDs and flags.
 
-## [0.2.1] - unreleased release candidate
+## [0.2.1]
 
-Release candidate prepared from unpublished 0.2.1 fixes; not yet published to npm or tagged. 0.2.0 remains the latest public release. These fixes close false-pass and false-unknown gaps found while preparing the first paid Ship Check.
+These changes close false-pass, false-unknown and false-positive gaps found during release-audit preparation. This entry describes version contents, not publication status or a publication date; registry availability and GitHub release records establish those separately.
 
 ### Added
 - `sign.library-validation` detects the hardened-runtime failure class where a process signed for library validation (hardened runtime or explicit `library-validation` flag) has no `com.apple.security.cs.disable-library-validation` exception and loads an embedded non-platform Mach-O without a matching Apple Team ID. This covers the demonstrated ad-hoc main + ad-hoc WebRTC framework launch blocker and cross-Team dependencies. Findings are read-only and static (`basis: inferred`, target not launched, not a confirmed runtime failure); required loads are blockers while weak/optional loads are inferred warnings. Apple platform/system libraries, same-Team Developer ID builds and explicit exceptions are accepted; `get-task-allow` is not treated as an exemption. Sanitized ConsoleLab, Developer ID, Apple-platform and ad-hoc development fixtures carry focused tests.
