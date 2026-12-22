@@ -1,8 +1,8 @@
 {
   "tool": "shipcheck",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "reportVersion": 1,
-  "timestamp": "2026-12-17T09:46:36.442Z",
+  "timestamp": "2026-12-22T06:52:43.738Z",
   "runtime": {
     "macos": "Darwin 27 (demo documentation run)",
     "arch": "arm64",
@@ -20,7 +20,7 @@
       "kind": "bundle",
       "sha256Basis": "not-applicable-directory",
       "realPath": "/private/Users/demo/Downloads/Demo.app",
-      "modified": "2026-12-17T09:46:36.267Z",
+      "modified": "2026-12-22T06:52:43.522Z",
       "auditedBundle": "/private/Users/demo/Downloads/Demo.app"
     },
     "network": "offline",
@@ -34,7 +34,7 @@
       "xattr": "/usr/bin/xattr"
     },
     "toolEnvironment": "minimal env: PATH=/usr/bin:/bin:/usr/sbin:/sbin; DEVELOPER_DIR, DYLD_* and the rest of the parent environment are not passed",
-    "generatedBy": "shipcheck 0.2.1",
+    "generatedBy": "shipcheck 0.2.2",
     "limits": {
       "nativeImages": 600,
       "nativeToolOutputKiB": 1024,

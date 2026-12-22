@@ -1,4 +1,4 @@
-shipcheck 0.2.1 — bundle → /Users/demo/Downloads/Demo.app
+shipcheck 0.2.2 — bundle → /Users/demo/Downloads/Demo.app
 found .app bundle: Demo.app
 macOS Darwin 27 (demo documentation run) · arm64 · node v24
 

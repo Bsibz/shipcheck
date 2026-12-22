@@ -1,6 +1,16 @@
 # Validation
 
-What has and has not been checked for version 0.2.1. Evidence is stated as executed, not implied. The local source-evidence snapshot below was recorded on 2026-12-20 for source commit `9384bbc878063b7f0ccaa62cfffd864e596ba629`. Documentation, CI-workflow, and packaging/release-script-only commits after it keep the same compiled CLI source and require fresh local release gates before publication; exact approved-candidate receipts and tarball hashes belong in the corresponding release approval record. This file does not certify publication or hosted CI success.
+What has and has not been checked for version 0.2.2. Evidence is stated as executed, not implied.
+
+## 0.2.2 documentation-only candidate (2026-12-22)
+
+This candidate changes documentation and package metadata only: README (npm-first installation, prominent sample report, verified release facts), CHANGELOG, VALIDATION, regenerated sample version strings, and the package/lockfile version `0.2.2`. No TypeScript source, test, workflow or runtime dependency changed from published 0.2.1 at `7b736fefe7f89a2de4c92fde780c16385be766b0`; sample findings, counts, evidence classes and statuses are unchanged. Hosted CI must pass at the exact candidate commit before publication; check [GitHub Actions](https://github.com/Bsibz/shipcheck/actions) for that commit. This file does not certify publication or hosted CI success for 0.2.2.
+
+## 0.2.1 published release (verified 2026-12-22)
+
+- npm `shipcheck-mac@0.2.1` is published as `latest` (published 2026-12-22T05:46:19Z), `gitHead` `7b736fefe7f89a2de4c92fde780c16385be766b0`; tarball SHA-256 `d3bf78bce0e43c02e63789775f131aeb73eadd626e95a6f8f280227f502e6f25` (102,554 bytes packed, 384,354 unpacked, 45 files).
+- GitHub release `v0.2.1` is published (2026-12-22T05:47:25Z); annotated tag `v0.2.1` dereferences to `7b736fefe7f89a2de4c92fde780c16385be766b0`.
+- Hosted macOS CI passed on `main` (run [50953672150](https://github.com/Bsibz/shipcheck/actions/runs/50953672150)) and the `v0.2.1` tag (run [50953810280](https://github.com/Bsibz/shipcheck/actions/runs/50953810280)) for Node 22 and 24 (135 tests, strict smoke, release check).
 
 ## 0.2.1 local validation snapshot (2026-12-20)
 
@@ -13,7 +23,7 @@ What has and has not been checked for version 0.2.1. Evidence is stated as execu
 - `npm run release:check`: `package.json`, `package-lock.json`, `dist/cli.js --version`, and `CHANGELOG.md` agree on 0.2.1; the `npm pack --dry-run` tarball contains 45 files (only `dist`, `samples`, and top-level docs including `CONTRIBUTING.md`), has no private machine paths, and excludes `src`, `test`, `scripts`, `.github` and private receipt directories. The same check passes locally with an expected `--tag v0.2.1` tag check; no tag was created.
 - `npm pack`: two consecutive packs produced byte-identical tarballs (SHA-256 values are recorded in the owner approval packet outside this tree). The tarball installed into an isolated `--prefix` outside the tree with install scripts disabled; both `shipcheck` and `shipcheck-mac` reported `0.2.1` and audited a synthetic bundle. grep of tracked files and tarball contents found no private account name, email, proprietary tooling references or non-placeholder `/Users/<name>` path.
 - `git diff --check` and repository hygiene tests pass on the reconciled release-candidate commit.
-- GitHub Actions (`.github/workflows/ci.yml`, macOS, Node 22 and 24) is configured to run the same three commands. At this snapshot, no hosted run existed for commit `9384bbc878063b7f0ccaa62cfffd864e596ba629`. For any release, verify both matrix jobs and the actual checked-out commit in [GitHub Actions](https://github.com/Bsibz/shipcheck/actions); local results and historical runs do not satisfy that gate. Publication status is independently available from [npm](https://www.npmjs.com/package/shipcheck-mac?activeTab=versions).
+- GitHub Actions (`.github/workflows/ci.yml`, macOS, Node 22 and 24) is configured to run the same three commands. At the 2026-12-20 snapshot, no hosted run existed for commit `9384bbc878063b7f0ccaa62cfffd864e596ba629`; 0.2.1 later passed hosted CI on `main` and the `v0.2.1` tag on 2026-12-22 (see the publication record above). For any release, verify both matrix jobs and the actual checked-out commit in [GitHub Actions](https://github.com/Bsibz/shipcheck/actions); local results and historical runs do not satisfy that gate. Publication status is independently available from [npm](https://www.npmjs.com/package/shipcheck-mac?activeTab=versions).
 
 ## 0.2.0 release evidence (historical, public base)
 
