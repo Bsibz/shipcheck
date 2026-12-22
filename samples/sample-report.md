@@ -5,8 +5,8 @@
 - **Verdict:** failures · unknown=3 skip=2 (not passes)
 - **Artifact:** bundle · network: offline
 - **Evidence:** 10 verified · 5 inferred · 5 unknown
-- **When:** 2026-12-17T09:46:36.531Z
-- **Tool:** shipcheck 0.2.1 · macOS Darwin (sanitized demo host) · arm64
+- **When:** 2026-12-22T06:52:43.850Z
+- **Tool:** shipcheck 0.2.2 · macOS Darwin (sanitized demo host) · arm64
 
 > network: shipcheck has no network client; spctl and stapler were not run. Other host tools (codesign, xattr, lipo, otool, file) were invoked locally and are not sandboxed, so offline operation is by design, not OS-enforced.
 > gatekeeper: spctl was not run (opt-in via --gatekeeper); the Gatekeeper verdict is UNKNOWN.

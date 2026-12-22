@@ -4,7 +4,9 @@ A local, read-only release artifact audit for macOS and Electron teams. Inspect 
 
 ShipCheck is a preflight, not a launch test or release certificate. It never launches the inspected application. A clean report means no warning or failure was detected within the selected checks. Unknown and skipped checks are still unresolved, and they are not passes.
 
-**Version documented: 0.2.1.** Source version numbers do not establish npm availability or hosted CI success. Check the registry before installing a specific version and consult [VALIDATION.md](VALIDATION.md) for evidence boundaries. The 0.x line follows semver's "anything may change" rule: report JSON fields, finding IDs and flags can still change between minor versions, so pin an exact version in CI. Validation includes synthetic fixtures, sanitized ConsoleLab signing-field fixtures, one real Electron app, and a read-only survey of 40 installed app bundles on one Apple-silicon Mac; expect rough edges on bundle layouts we have not seen, and please file them.
+**Version documented: 0.2.2.** This is a documentation-only release; it changes no CLI source, checks, or runtime behavior from 0.2.1. `0.2.1` was published on npm and on [GitHub release `v0.2.1`](https://github.com/Bsibz/shipcheck/releases/tag/v0.2.1) at commit [`7b736fe`](https://github.com/Bsibz/shipcheck/commit/7b736fefe7f89a2de4c92fde780c16385be766b0) on 2026-12-22; its npm tarball SHA-256 is `d3bf78bce0e43c02e63789775f131aeb73eadd626e95a6f8f280227f502e6f25`. Hosted macOS CI passed on `main` (run [50953672150](https://github.com/Bsibz/shipcheck/actions/runs/50953672150)) and the `v0.2.1` tag (run [50953810280](https://github.com/Bsibz/shipcheck/actions/runs/50953810280)) for Node 22 and 24, with 135 tests. Check the npm registry and [GitHub releases](https://github.com/Bsibz/shipcheck/releases) for the current `latest` version, publication dates, and 0.2.2 status. The 0.x line follows semver's "anything may change" rule: report JSON fields, finding IDs and flags can still change between minor versions, so pin an exact version in CI. Validation includes synthetic fixtures, sanitized ConsoleLab signing-field fixtures, one real Electron app, and a read-only survey of 40 installed app bundles on one Apple-silicon Mac; expect rough edges on bundle layouts we have not seen, and please file them. See [VALIDATION.md](VALIDATION.md) for evidence boundaries.
+
+**See the sample report:** [HTML](samples/sample-report.html) · [JSON](samples/sample-report.json) · [Markdown](samples/sample-report.md) · [text](samples/sample-report.txt). It is real CLI output on a synthetic, unsigned `Demo.app` fixture: verdict `failures` (exit 2), 3 pass · 6 info · 3 warn · 3 fail · 3 unknown · 2 skipped. The synthetic fixture demonstrates report behavior and is not a claim about any shipping product.
 
 ## Install
 
@@ -12,35 +14,24 @@ Requires macOS, Node.js 22 or newer (CI expectation: Node 22 and 24 on macOS), a
 
 The npm package is `shipcheck-mac`; it provides both the `shipcheck` and `shipcheck-mac` commands. (`shipcheck` on npm belongs to an unrelated project, so this package uses a different name. If both are installed globally, use `shipcheck-mac` to disambiguate.)
 
-### From a source-built tarball
-
-```sh
-npm ci && npm pack                                  # creates shipcheck-mac-0.2.1.tgz
-npm install --prefix ~/shipcheck-prefix ./shipcheck-mac-0.2.1.tgz
-~/shipcheck-prefix/node_modules/.bin/shipcheck --version
-```
-
 ### From npm
 
-Check the registry for available versions. Run the version-pinned install only after the registry lists 0.2.1; otherwise use a source-built tarball. Publication and source preparation are separate steps.
+```sh
+npm install -g shipcheck-mac@0.2.2
+shipcheck /Applications/Example.app
+```
+
+Or run the version-pinned command without a global install:
 
 ```sh
-npm view shipcheck-mac versions dist-tags --json --registry=https://registry.npmjs.org
-npm install -g shipcheck-mac@0.2.1
-npx shipcheck-mac@0.2.1 /Applications/Example.app
+npx shipcheck-mac@0.2.2 /Applications/Example.app
 ```
+
+`0.2.2` is a documentation-only update to the 0.2.1 CLI. Pin the exact version you have verified; check the [npm registry](https://www.npmjs.com/package/shipcheck-mac?activeTab=versions) and [GitHub releases](https://github.com/Bsibz/shipcheck/releases) for available versions and publication dates.
 
 ### Source and issues
 
 Source and issue tracker: <https://github.com/Bsibz/shipcheck>.
-
-### From a source checkout
-
-```sh
-npm ci          # installs dev dependencies and compiles dist/cli.js
-npm test
-node dist/cli.js --version
-```
 
 ## Use
 
@@ -61,7 +52,7 @@ CI gate example (fails the job on warnings and on any unresolved check):
 shipcheck build/Example.app --format json --out receipt.json --fail-on warn --strict
 ```
 
-Exit codes are documented under [CI exit codes](#ci-exit-codes). The included GitHub Actions workflow, `.github/workflows/ci.yml`, is configured for macOS runners with Node 22 and 24. Workflow configuration is not execution evidence: verify successful jobs and the checked-out commit in [GitHub Actions](https://github.com/Bsibz/shipcheck/actions). See [VALIDATION.md](VALIDATION.md).
+Exit codes are documented under [CI exit codes](#ci-exit-codes). The included GitHub Actions workflow, `.github/workflows/ci.yml`, runs on macOS runners with Node 22 and 24. Hosted runs passed for 0.2.1 on `main` and the `v0.2.1` tag (see release facts above). Workflow configuration alone is not execution evidence: verify successful jobs and the checked-out commit in [GitHub Actions](https://github.com/Bsibz/shipcheck/actions) for 0.2.2 or any later commit. See [VALIDATION.md](VALIDATION.md).
 
 ## Reports
 
@@ -120,7 +111,7 @@ shipcheck build/Example.app --format json --out receipt.json --fail-on warn
 Example job for your own app repository (macOS runner required; pin the package version you have verified is listed in the registry):
 
 ```yaml
-- run: npx --yes shipcheck-mac@0.2.1 build/Example.app --format json --out receipt.json --fail-on warn --strict
+- run: npx --yes shipcheck-mac@0.2.2 build/Example.app --format json --out receipt.json --fail-on warn --strict
 ```
 
 ## Security and privacy
@@ -131,7 +122,25 @@ Reports can contain local paths, signing identity, identifiers and hashes. Revie
 
 No signature, quarantine, entitlement, trust setting or inspected file is intentionally changed. Never select an output destination inside the inspected app or over the input ZIP.
 
-## Tests and demo
+## Development
+
+From a source checkout:
+
+```sh
+npm ci          # installs dev dependencies and compiles dist/cli.js
+npm test
+node dist/cli.js --version
+```
+
+To build and install a local tarball instead of using npm (for unreleased or local changes; this is not the installation path for published releases):
+
+```sh
+npm ci && npm pack                                  # creates shipcheck-mac-0.2.2.tgz
+npm install --prefix ~/shipcheck-prefix ./shipcheck-mac-0.2.2.tgz
+~/shipcheck-prefix/node_modules/.bin/shipcheck --version
+```
+
+Test and sample commands:
 
 ```sh
 npm test
@@ -149,7 +158,7 @@ ShipCheck supplies repeatable evidence for a release review. It does not sign, n
 
 ## Optional: done-for-you help
 
-Optional fixed-scope Mac/Electron release services from Night Build Co — a focused diagnosis, a scoped repair, and a release preflight audit with a prioritized fix list — are separate from this MIT-licensed CLI, which is fully usable without them. Scope, exact price, turnaround, and availability are confirmed in writing before any payment. No service includes signing, notarizing, stapling, or rebuilding, and none guarantees Apple acceptance or a clean verdict.
+Optional fixed-scope Mac/Electron release services from Night Build Co — a focused diagnosis, a scoped repair, and a release preflight audit with a prioritized fix list — are separate from this MIT-licensed CLI, which is fully usable without them. Scope, exact price, turnaround, and availability are confirmed in writing before any payment, and availability is currently closed. No service includes signing, notarizing, stapling, or rebuilding, and none guarantees Apple acceptance or a clean verdict.
 
 ## License
 

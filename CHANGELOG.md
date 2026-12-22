@@ -2,6 +2,15 @@
 
 All notable changes are recorded here. Versions follow [semver](https://semver.org/); while the major version is 0, minor releases may change report fields, finding IDs and flags.
 
+## [0.2.2]
+
+Documentation-only update. No CLI source, checks, report schema, or runtime behavior changed from 0.2.1; publication status and dates are recorded separately by the npm registry and GitHub releases.
+
+### Changed
+- README leads with npm installation, links the sample report with its verdict and counts near the top, records verified 0.2.1 release facts (npm `latest`, GitHub release `v0.2.1`, commit, tarball SHA-256, hosted CI runs), and keeps source-built tarball instructions in the Development section. Optional-service wording now states that availability is currently closed.
+- Samples regenerated with the 0.2.2 version string; findings, counts, evidence classes and statuses are unchanged from 0.2.1.
+- VALIDATION records the verified 0.2.1 publication facts and the docs-only scope of this candidate.
+
 ## [0.2.1]
 
 These changes close false-pass, false-unknown and false-positive gaps found during release-audit preparation. This entry describes version contents, not publication status or a publication date; registry availability and GitHub release records establish those separately.
